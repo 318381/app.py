@@ -1,0 +1,1173 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SSB调制解调动态仿真</title>
+<script src="https://cdn.jsdelivr.net/npm/echarts@5.5.0/dist/echarts.min.js"></script>
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; overflow: hidden; }
+  body {
+    background: linear-gradient(180deg, #e6f4ff 0%, #f0f9ff 45%, #ffffff 100%);
+    color: #1e3a5f;
+    font-family: "Segoe UI", "Microsoft YaHei", sans-serif;
+    display: flex;
+    flex-direction: column;
+  }
+  .app { flex: 1; min-height: 0; display: flex; gap: 12px; padding: 12px; }
+  .panel {
+    width: 220px;
+    flex: none;
+    background: rgba(255, 255, 255, 0.88);
+    border: 1px solid #dbeafe;
+    border-radius: 12px;
+    padding: 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    overflow: hidden;
+    box-shadow: 0 8px 24px rgba(56, 189, 248, 0.12);
+  }
+  .panel h1 { font-size: 15px; margin: 0; color: #0369a1; font-weight: 600; line-height: 1.4; }
+  .group { display: flex; flex-direction: column; gap: 8px; }
+  .label { font-size: 12px; color: #64748b; }
+  .mode { display: flex; gap: 8px; }
+  .mode-btn {
+    flex: 1;
+    padding: 8px 0;
+    border-radius: 6px;
+    border: 1px solid #bae6fd;
+    background: #ffffff;
+    color: #1e3a5f;
+    cursor: pointer;
+    font-size: 13px;
+    font-weight: 600;
+  }
+  .mode-btn:hover { background: #f0f9ff; }
+  .mode-btn.active { background: #0ea5e9; border-color: #0ea5e9; color: #ffffff; }
+  .row { display: flex; justify-content: space-between; font-size: 12px; color: #334155; }
+  input[type=range] {
+    width: 100%;
+    height: 18px;
+    margin: 0;
+    background: transparent;
+    cursor: pointer;
+    -webkit-appearance: none;
+    appearance: none;
+    outline: none;
+  }
+  input[type=range]::-webkit-slider-runnable-track {
+    height: 6px;
+    border-radius: 999px;
+    background: linear-gradient(to right, #0ea5e9 0%, #0ea5e9 var(--p, 50%), #e0f2fe var(--p, 50%), #e0f2fe 100%);
+  }
+  input[type=range]::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 14px;
+    height: 14px;
+    margin-top: -4px;
+    border-radius: 50%;
+    background: #38bdf8;
+    border: 2px solid #ffffff;
+    box-shadow: 0 1px 4px rgba(2, 132, 199, 0.35);
+  }
+  input[type=range]::-moz-range-track {
+    height: 6px;
+    border-radius: 999px;
+    background: #e0f2fe;
+  }
+  input[type=range]::-moz-range-progress {
+    height: 6px;
+    border-radius: 999px;
+    background: #0ea5e9;
+  }
+  input[type=range]::-moz-range-thumb {
+    width: 14px;
+    height: 14px;
+    border-radius: 50%;
+    background: #38bdf8;
+    border: 2px solid #ffffff;
+    box-shadow: 0 1px 4px rgba(2, 132, 199, 0.35);
+  }
+  .action {
+    padding: 8px 0;
+    border-radius: 6px;
+    border: 1px solid #bae6fd;
+    background: #ffffff;
+    color: #1e3a5f;
+    cursor: pointer;
+    font-size: 13px;
+  }
+  .action:hover { background: #f0f9ff; }
+  .action.primary { background: #0ea5e9; border-color: #0ea5e9; color: #ffffff; }
+  .action.primary:hover { background: #0284c7; border-color: #0284c7; }
+  .info-card {
+    flex: none;
+    background: rgba(255, 255, 255, 0.88);
+    border: 1px solid #dbeafe;
+    border-radius: 12px;
+    padding: 14px;
+    color: #475569;
+    font-size: 12px;
+    line-height: 1.6;
+    box-shadow: 0 6px 20px rgba(56, 189, 248, 0.1);
+  }
+  .info-title { color: #0369a1; font-size: 13px; font-weight: 600; margin-bottom: 10px; }
+  .info-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 10px; }
+  .info-block {
+    background: #f8fbff;
+    border: 1px solid #e0f2fe;
+    border-radius: 8px;
+    padding: 10px 12px;
+    min-width: 0;
+  }
+  .info-block-title { color: #1e3a5f; font-size: 11px; font-weight: 600; margin-bottom: 4px; }
+  .info-formula { color: #334155; overflow-wrap: anywhere; }
+  .info-card b { color: #0f172a; font-weight: 600; }
+  .info-hint { color: #b45309; }
+  .info-params { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 2px 10px; }
+  .info-note {
+    margin-top: 10px;
+    padding: 8px 12px;
+    border-left: 3px solid #38bdf8;
+    border-radius: 6px;
+    background: #f0f9ff;
+    color: #0369a1;
+  }
+  .source-card {
+    flex: none;
+    background: rgba(255, 255, 255, 0.88);
+    border: 1px solid #dbeafe;
+    border-radius: 12px;
+    padding: 14px;
+    box-shadow: 0 6px 20px rgba(56, 189, 248, 0.1);
+  }
+  .source-title { color: #0369a1; font-size: 13px; font-weight: 600; margin-bottom: 10px; }
+  .source-active-name { color: #64748b; font-weight: 500; }
+  .source-tabs { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; }
+  .source-tab {
+    padding: 7px 12px;
+    border-radius: 6px;
+    border: 1px solid #bae6fd;
+    background: #ffffff;
+    color: #1e3a5f;
+    cursor: pointer;
+    font-size: 12px;
+  }
+  .source-tab:hover { background: #f0f9ff; }
+  .source-tab.active { background: #0ea5e9; border-color: #0ea5e9; color: #ffffff; }
+  .source-tab.copy { margin-left: auto; }
+  .source-code {
+    margin: 0;
+    padding: 12px;
+    max-height: 360px;
+    overflow: auto;
+    border: 1px solid #dbeafe;
+    border-radius: 8px;
+    background: #f1f5f9;
+    color: #1e293b;
+    font-family: Consolas, "Courier New", monospace;
+    font-size: 12px;
+    line-height: 1.5;
+    white-space: pre;
+    tab-size: 4;
+  }
+  .source-code.collapsed { display: none; }
+  .source-code code {
+    display: block;
+    counter-reset: source-line;
+  }
+  .code-line {
+    display: block;
+    position: relative;
+    min-height: 1.5em;
+    padding-left: 3.2em;
+    white-space: pre;
+  }
+  .code-line::before {
+    counter-increment: source-line;
+    content: counter(source-line);
+    position: absolute;
+    left: 0;
+    width: 2.4em;
+    text-align: right;
+    color: #94a3b8;
+    user-select: none;
+    pointer-events: none;
+  }
+  .chart-area {
+    flex: 1;
+    min-width: 0;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .export-bar {
+    flex: none;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+  }
+  .export-btn {
+    padding: 7px 12px;
+    border-radius: 6px;
+    border: 1px solid #bae6fd;
+    background: rgba(255, 255, 255, 0.88);
+    color: #1e3a5f;
+    cursor: pointer;
+    font-size: 12px;
+    box-shadow: 0 4px 16px rgba(56, 189, 248, 0.08);
+  }
+  .export-btn:hover { background: #f0f9ff; }
+  .charts {
+    flex: 1;
+    min-width: 0;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    overflow-y: auto;
+    padding-right: 4px;
+    scrollbar-width: thin;
+    scrollbar-color: #bae6fd transparent;
+  }
+  .charts::-webkit-scrollbar { width: 8px; }
+  .charts::-webkit-scrollbar-thumb { background: #bae6fd; border-radius: 999px; }
+  .charts::-webkit-scrollbar-track { background: transparent; }
+  .chart {
+    flex: none;
+    height: 220px;
+    background: #ffffff;
+    border: 1px solid #dbeafe;
+    border-radius: 12px;
+    box-shadow: 0 6px 20px rgba(56, 189, 248, 0.1);
+  }
+  .statusbar {
+    flex: none;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 18px;
+    margin: 0 12px 12px;
+    padding: 8px 16px;
+    border: 1px solid #dbeafe;
+    border-radius: 10px;
+    background: rgba(255, 255, 255, 0.88);
+    box-shadow: 0 4px 16px rgba(56, 189, 248, 0.1);
+    font-size: 12px;
+    color: #64748b;
+  }
+  .statusbar b { color: #0369a1; font-weight: 600; }
+  .run { color: #059669; }
+  .run.paused { color: #d97706; }
+</style>
+</head>
+<body>
+<div class="app">
+  <aside class="panel">
+    <h1>SSB调制解调动态仿真</h1>
+    <div class="group">
+      <div class="label">边带模式</div>
+      <div class="mode">
+        <button id="btnUSB" class="mode-btn active">上边带 USB</button>
+        <button id="btnLSB" class="mode-btn">下边带 LSB</button>
+      </div>
+    </div>
+    <div class="group">
+      <div class="row"><span>调制频率 fm</span><span id="fmVal">1.5 Hz</span></div>
+      <input id="fm" type="range" min="0.5" max="5" step="0.5" value="1.5">
+      <div class="row"><span>载波频率 fc</span><span id="fcVal">25 Hz</span></div>
+      <input id="fc" type="range" min="15" max="40" step="0.5" value="25">
+      <div class="row"><span>信号幅度 Am</span><span id="amVal">1</span></div>
+      <input id="am" type="range" min="0.2" max="2" step="0.1" value="1">
+      <div class="row"><span>噪声强度</span><span id="noiseVal">0</span></div>
+      <input id="noise" type="range" min="0" max="0.5" step="0.01" value="0">
+      <div class="row"><span>相位误差</span><span id="phaseVal">0°</span></div>
+      <input id="phase" type="range" min="-90" max="90" step="1" value="0">
+    </div>
+    <div class="group">
+      <button id="btnRun" class="action primary">运行仿真</button>
+      <button id="btnReset" class="action">重置</button>
+      <button id="btnPlay" class="action primary">暂停</button>
+    </div>
+  </aside>
+  <section class="chart-area">
+    <div class="export-bar">
+      <button id="btnExportWave" class="export-btn">导出波形图 PNG</button>
+      <button id="btnExportSpec" class="export-btn">导出频谱图 PNG</button>
+      <button id="btnExportCsv" class="export-btn">导出当前数据 CSV</button>
+    </div>
+    <main class="charts">
+    <div class="chart" id="chartM"></div>
+    <div class="chart" id="chartMHat"></div>
+    <div class="chart" id="chartS"></div>
+    <div class="chart" id="chartMixed"></div>
+    <div class="chart" id="chartD"></div>
+    <div class="chart" id="chartF"></div>
+    <section class="info-card">
+      <div class="info-title">原理与指标说明</div>
+      <div class="info-grid">
+        <div class="info-block">
+          <div class="info-block-title">SSB 相移法公式</div>
+          <div class="info-formula">USB: s(t) = ½[m(t)cos(ω<sub>c</sub>t) − m̂(t)sin(ω<sub>c</sub>t)]</div>
+          <div class="info-formula">LSB: s(t) = ½[m(t)cos(ω<sub>c</sub>t) + m̂(t)sin(ω<sub>c</sub>t)]</div>
+        </div>
+        <div class="info-block">
+          <div class="info-block-title">带宽对比</div>
+          <div>DSB带宽 = 2fm = <b id="infoBwDsb">3 Hz</b></div>
+          <div>SSB带宽 = fm = <b id="infoBwSsb">1.5 Hz</b>（节省一半带宽）</div>
+        </div>
+        <div class="info-block">
+          <div class="info-block-title">同相分量系数</div>
+          <div>cos(相位误差) = <b id="infoRatio">1.0000</b></div>
+          <div class="info-hint">相位不同步会引入正交串扰，导致解调波形失真；单音时主要表现为相移/波形失真，而不是简单幅度衰减。</div>
+        </div>
+        <div class="info-block">
+          <div class="info-block-title">当前指标</div>
+          <div class="info-params">
+            <span>模式 <b id="infoMode">USB</b></span>
+            <span>调制频率 <b id="infoFm">1.5 Hz</b></span>
+            <span>载波频率 <b id="infoFc">25 Hz</b></span>
+            <span>幅度 <b id="infoAm">1</b></span>
+            <span>噪声 <b id="infoNoise">0</b></span>
+            <span>相位误差 <b id="infoPhase">0°</b></span>
+            <span>载波抑制比 <b id="infoCarrierSuppression">—</b></span>
+            <span>边带抑制比 <b id="infoSidebandSuppression">—</b></span>
+          </div>
+        </div>
+        <div class="info-block">
+          <div class="info-block-title">Hilbert 正交分量与混频</div>
+          <div>m̂(t) = Hilbert[m(t)]，希尔伯特正交分量用于相移法 SSB 调制。</div>
+          <div>mixed(t) = s(t)·2cos(ω<sub>c</sub>t + φ)，混频后含 2f<sub>c</sub> 高频，需低通滤波恢复基带。</div>
+        </div>
+      </div>
+      <div class="info-note">SSB抑制载波，因此fc处无载波峰，仅保留单边带</div>
+    </section>
+    <section class="source-card">
+      <div class="source-title">源代码区 · <span id="sourceActiveName" class="source-active-name">app.py</span></div>
+      <div class="source-tabs">
+        <button id="btnSrcPy" class="source-tab active">后端 app.py</button>
+        <button id="btnSrcHtml" class="source-tab">前端 index.html</button>
+        <button id="btnCopySrc" class="source-tab copy">复制当前代码</button>
+        <button id="btnToggleSource" class="source-tab">折叠源码</button>
+      </div>
+      <pre class="source-code" id="sourceCodeBox"><code id="sourceCode"></code></pre>
+    </section>
+    </main>
+  </section>
+</div>
+<footer class="statusbar">
+  <span>模式：<b id="stMode">USB</b></span>
+  <span>调制频率：<b id="stFm">1.5 Hz</b></span>
+  <span>载波频率：<b id="stFc">25 Hz</b></span>
+  <span>幅度：<b id="stAm">1</b></span>
+  <span>噪声：<b id="stNoise">0</b></span>
+  <span>相位误差：<b id="stPhase">0°</b></span>
+  <span>状态：<b id="stRun" class="run">运行</b></span>
+</footer>
+<script>
+  const WINDOW_SIZE = 300;
+  const STEP_POINTS = 2;
+  const DEBOUNCE_MS = 150;
+
+  let params = { mode: 'USB', fm: 1.5, fc: 25, Am: 1, noise: 0, phase_deg: 0 };
+  let dataSet = {
+    t: [],
+    m: [],
+    m_hat: [],
+    s: [],
+    mixed: [],
+    demod: [],
+    in_phase: [],
+    quadrature: [],
+    freq: [],
+    spec_m: [],
+    spec_dsb: [],
+    spec_ssb: [],
+    spec_am: [],
+    carrier_freq: 0
+  };
+  let windowStart = 0;
+  let playing = true;
+  let scrollTimer = null;
+  let debounceTimer = null;
+  let requestSeq = 0;
+  let sourceData = { py: '', html: '' };
+  let sourceView = 'py';
+  const sourceNames = { py: 'app.py', html: 'index.html' };
+  let sourceCollapsed = false;
+
+  const fmEl = document.getElementById('fm');
+  const fcEl = document.getElementById('fc');
+  const amEl = document.getElementById('am');
+  const noiseEl = document.getElementById('noise');
+  const phaseEl = document.getElementById('phase');
+  const fmVal = document.getElementById('fmVal');
+  const fcVal = document.getElementById('fcVal');
+  const amVal = document.getElementById('amVal');
+  const noiseVal = document.getElementById('noiseVal');
+  const phaseVal = document.getElementById('phaseVal');
+  const btnUSB = document.getElementById('btnUSB');
+  const btnLSB = document.getElementById('btnLSB');
+  const btnRun = document.getElementById('btnRun');
+  const btnReset = document.getElementById('btnReset');
+  const btnPlay = document.getElementById('btnPlay');
+  const stMode = document.getElementById('stMode');
+  const stFm = document.getElementById('stFm');
+  const stFc = document.getElementById('stFc');
+  const stAm = document.getElementById('stAm');
+  const stNoise = document.getElementById('stNoise');
+  const stPhase = document.getElementById('stPhase');
+  const stRun = document.getElementById('stRun');
+  const infoBwDsb = document.getElementById('infoBwDsb');
+  const infoBwSsb = document.getElementById('infoBwSsb');
+  const infoRatio = document.getElementById('infoRatio');
+  const infoMode = document.getElementById('infoMode');
+  const infoFm = document.getElementById('infoFm');
+  const infoFc = document.getElementById('infoFc');
+  const infoAm = document.getElementById('infoAm');
+  const infoNoise = document.getElementById('infoNoise');
+  const infoPhase = document.getElementById('infoPhase');
+  const infoCarrierSuppression = document.getElementById('infoCarrierSuppression');
+  const infoSidebandSuppression = document.getElementById('infoSidebandSuppression');
+  const btnSrcPy = document.getElementById('btnSrcPy');
+  const btnSrcHtml = document.getElementById('btnSrcHtml');
+  const btnCopySrc = document.getElementById('btnCopySrc');
+  const sourceCode = document.getElementById('sourceCode');
+  const sourceActiveName = document.getElementById('sourceActiveName');
+  const btnToggleSource = document.getElementById('btnToggleSource');
+  const sourceCodeBox = document.getElementById('sourceCodeBox');
+  const btnExportWave = document.getElementById('btnExportWave');
+  const btnExportSpec = document.getElementById('btnExportSpec');
+  const btnExportCsv = document.getElementById('btnExportCsv');
+
+  const sliders = [fmEl, fcEl, amEl, noiseEl, phaseEl];
+
+  function updateSlider(el) {
+    const min = Number(el.min);
+    const max = Number(el.max);
+    const pct = max === min ? 0 : ((Number(el.value) - min) / (max - min)) * 100;
+    el.style.setProperty('--p', pct + '%');
+  }
+
+  function updateSliders() {
+    sliders.forEach(updateSlider);
+  }
+
+  sliders.forEach(function (el) {
+    el.addEventListener('input', function () {
+      updateSlider(el);
+    });
+  });
+
+  function fmt(v) {
+    return String(Number(v.toFixed(2)));
+  }
+
+  function renderSource() {
+    const text = (sourceData[sourceView] || '').replace(/\r\n/g, '\n').replace(/\r/g, '\n');
+    let lines = text.split('\n');
+    if (lines.length > 1 && lines[lines.length - 1] === '') {
+      lines.pop();
+    }
+    sourceCode.textContent = '';
+    lines.forEach(function (line) {
+      const lineEl = document.createElement('span');
+      lineEl.className = 'code-line';
+      lineEl.textContent = line;
+      sourceCode.appendChild(lineEl);
+    });
+    sourceActiveName.textContent = sourceNames[sourceView];
+    btnSrcPy.textContent = '后端 ' + sourceNames.py;
+    btnSrcHtml.textContent = '前端 ' + sourceNames.html;
+    btnSrcPy.classList.toggle('active', sourceView === 'py');
+    btnSrcHtml.classList.toggle('active', sourceView === 'html');
+  }
+
+  function updateSourceToggle() {
+    sourceCodeBox.classList.toggle('collapsed', sourceCollapsed);
+    btnToggleSource.textContent = sourceCollapsed ? '展开源码' : '折叠源码';
+  }
+
+  function fallbackCopy(text) {
+    const textarea = document.createElement('textarea');
+    textarea.value = text;
+    textarea.style.position = 'fixed';
+    textarea.style.opacity = '0';
+    document.body.appendChild(textarea);
+    textarea.select();
+    try {
+      document.execCommand('copy');
+    } catch (err) {
+      console.error(err);
+    }
+    document.body.removeChild(textarea);
+  }
+
+  function copySourceText() {
+    const text = sourceData[sourceView] || '';
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      return navigator.clipboard.writeText(text).catch(function () {
+        fallbackCopy(text);
+      });
+    }
+    fallbackCopy(text);
+    return Promise.resolve();
+  }
+
+  async function loadSource() {
+    try {
+      const res = await fetch('/source', { cache: 'no-store' });
+      if (!res.ok) {
+        throw new Error('源代码加载失败');
+      }
+      const data = await res.json();
+      sourceData = {
+        py: data.py || '',
+        html: data.html || ''
+      };
+      renderSource();
+    } catch (err) {
+      sourceCode.textContent = '源代码加载失败';
+      console.error(err);
+    }
+  }
+
+  function tooltipOption() {
+    return {
+      show: true,
+      confine: true,
+      backgroundColor: '#ffffff',
+      borderColor: '#cbd5e1',
+      borderWidth: 1,
+      textStyle: { color: '#1e3a5f', fontSize: 12 },
+      extraCssText: 'box-shadow: 0 4px 12px rgba(15, 23, 42, 0.12); border-radius: 8px;'
+    };
+  }
+
+  function baseOption(title, color) {
+    return {
+      animation: false,
+      backgroundColor: 'transparent',
+      title: {
+        text: title,
+        left: 12,
+        top: 8,
+        textStyle: { fontSize: 13, color: '#334155', fontWeight: 'normal' }
+      },
+      grid: { left: 48, right: 16, top: 50, bottom: 18 },
+      tooltip: tooltipOption(),
+      xAxis: { type: 'category', boundaryGap: false, show: false },
+      yAxis: {
+        type: 'value',
+        axisLabel: { fontSize: 10, color: '#334155' },
+        axisTick: { lineStyle: { color: '#cbd5e1' } },
+        splitLine: { lineStyle: { color: '#e2e8f0' } },
+        axisLine: { lineStyle: { color: '#cbd5e1' } }
+      },
+      series: [{
+        type: 'line',
+        data: [],
+        showSymbol: false,
+        smooth: false,
+        animation: false,
+        lineStyle: { width: 1.5, color: color },
+        itemStyle: { color: color }
+      }]
+    };
+  }
+
+  const chartM = echarts.init(document.getElementById('chartM'));
+  const chartMHat = echarts.init(document.getElementById('chartMHat'));
+  const chartS = echarts.init(document.getElementById('chartS'));
+  const chartMixed = echarts.init(document.getElementById('chartMixed'));
+  const chartD = echarts.init(document.getElementById('chartD'));
+  chartM.setOption(baseOption('原始信号 m(t)', '#0284c7'));
+  chartMHat.setOption(baseOption('希尔伯特正交分量 m̂(t)', '#f59e0b'));
+  chartS.setOption(baseOption('SSB已调信号 s_SSB(t)（USB）', '#6366f1'));
+  chartMixed.setOption(baseOption('相干混频输出（低通滤波前）', '#ef4444'));
+  const demodOption = baseOption('相干解调输出 demod(t)', '#0d9488');
+  demodOption.grid.top = 60;
+  demodOption.legend = {
+    top: 30,
+    right: 12,
+    data: ['总解调输出', '同相分量', '正交串扰'],
+    textStyle: { color: '#334155', fontSize: 11 },
+    itemWidth: 14,
+    itemHeight: 8
+  };
+  demodOption.series[0].name = '总解调输出';
+  demodOption.series[0].z = 3;
+  demodOption.series.push(
+    {
+      name: '同相分量',
+      type: 'line',
+      data: [],
+      showSymbol: false,
+      smooth: false,
+      animation: false,
+      z: 2,
+      lineStyle: { width: 1.5, type: 'dashed', color: '#2563eb' },
+      itemStyle: { color: '#2563eb' }
+    },
+    {
+      name: '正交串扰',
+      type: 'line',
+      data: [],
+      showSymbol: false,
+      smooth: false,
+      animation: false,
+      z: 2,
+      lineStyle: { width: 1.5, type: 'dashed', color: '#ef4444' },
+      itemStyle: { color: '#ef4444' }
+    }
+  );
+  chartD.setOption(demodOption);
+
+  const chartF = echarts.init(document.getElementById('chartF'));
+  chartF.setOption({
+    animation: false,
+    backgroundColor: 'transparent',
+    title: {
+      text: '频谱对比（基带 / AM / DSB / SSB）',
+      left: 12,
+      top: 8,
+      textStyle: { fontSize: 13, color: '#334155', fontWeight: 'normal' }
+    },
+    legend: {
+      top: 30,
+      right: 12,
+      data: ['基带', 'AM(含载波)', 'DSB', 'SSB'],
+      textStyle: { color: '#334155', fontSize: 11 },
+      itemWidth: 14,
+      itemHeight: 8
+    },
+    tooltip: tooltipOption(),
+    grid: { left: 52, right: 20, top: 54, bottom: 32 },
+    xAxis: {
+      type: 'value',
+      min: 0,
+      name: '频率(Hz)',
+      nameLocation: 'middle',
+      nameGap: 20,
+      nameTextStyle: { fontSize: 10, color: '#334155' },
+      axisLabel: { fontSize: 10, color: '#334155' },
+      axisTick: { lineStyle: { color: '#cbd5e1' } },
+      splitLine: { lineStyle: { color: '#e2e8f0' } },
+      axisLine: { lineStyle: { color: '#cbd5e1' } }
+    },
+    yAxis: {
+      type: 'value',
+      min: 0,
+      name: '幅度',
+      nameTextStyle: { fontSize: 10, color: '#334155' },
+      axisLabel: { fontSize: 10, color: '#334155' },
+      axisTick: { lineStyle: { color: '#cbd5e1' } },
+      splitLine: { lineStyle: { color: '#e2e8f0' } },
+      axisLine: { lineStyle: { color: '#cbd5e1' } }
+    },
+    series: [
+      {
+        name: '基带',
+        type: 'line',
+        data: [],
+        showSymbol: false,
+        smooth: false,
+        animation: false,
+        lineStyle: { width: 1.5, type: 'solid', color: '#0ea5e9' },
+        itemStyle: { color: '#0ea5e9' },
+        markPoint: {
+          symbol: 'circle',
+          symbolSize: 6,
+          label: { show: false },
+          itemStyle: { color: '#0ea5e9' },
+          data: [{ type: 'max', name: '峰值' }]
+        }
+      },
+      {
+        name: 'AM(含载波)',
+        type: 'line',
+        data: [],
+        showSymbol: false,
+        smooth: false,
+        animation: false,
+        lineStyle: { width: 1.5, type: 'dashed', color: '#ef4444' },
+        itemStyle: { color: '#ef4444' },
+        markPoint: {
+          symbol: 'triangle',
+          symbolSize: 6,
+          label: { show: false },
+          itemStyle: { color: '#ef4444' },
+          data: [{ type: 'max', name: '峰值' }]
+        }
+      },
+      {
+        name: 'DSB',
+        type: 'line',
+        data: [],
+        showSymbol: false,
+        smooth: false,
+        animation: false,
+        lineStyle: { width: 1.5, type: 'dotted', color: '#f59e0b' },
+        itemStyle: { color: '#f59e0b' },
+        markPoint: {
+          symbol: 'diamond',
+          symbolSize: 6,
+          label: { show: false },
+          itemStyle: { color: '#f59e0b' },
+          data: [{ type: 'max', name: '峰值' }]
+        }
+      },
+      {
+        name: 'SSB',
+        type: 'line',
+        data: [],
+        showSymbol: false,
+        smooth: false,
+        animation: false,
+        lineStyle: { width: 1.5, type: 'solid', color: '#8b5cf6' },
+        itemStyle: { color: '#8b5cf6' },
+        markPoint: {
+          symbol: 'rect',
+          symbolSize: 6,
+          label: { show: false },
+          itemStyle: { color: '#8b5cf6' },
+          data: [{ type: 'max', name: '峰值' }]
+        }
+      }
+    ]
+  });
+
+  function updateSSBTitle() {
+    chartS.setOption({
+      title: { text: 'SSB已调信号 s_SSB(t)（' + params.mode + '）' }
+    });
+  }
+
+  function syncLabels() {
+    fmVal.textContent = fmt(params.fm) + ' Hz';
+    fcVal.textContent = fmt(params.fc) + ' Hz';
+    amVal.textContent = fmt(params.Am);
+    noiseVal.textContent = fmt(params.noise);
+    phaseVal.textContent = fmt(params.phase_deg) + '°';
+  }
+
+  function updateStatus() {
+    stMode.textContent = params.mode;
+    stFm.textContent = fmt(params.fm) + ' Hz';
+    stFc.textContent = fmt(params.fc) + ' Hz';
+    stAm.textContent = fmt(params.Am);
+    stNoise.textContent = fmt(params.noise);
+    stPhase.textContent = fmt(params.phase_deg) + '°';
+    stRun.textContent = playing ? '运行' : '暂停';
+    stRun.className = playing ? 'run' : 'run paused';
+    const cosPhase = Math.cos(params.phase_deg * Math.PI / 180).toFixed(4);
+    infoBwDsb.textContent = fmt(2 * params.fm) + ' Hz';
+    infoBwSsb.textContent = fmt(params.fm) + ' Hz';
+    infoRatio.textContent = cosPhase;
+    infoMode.textContent = params.mode;
+    infoFm.textContent = fmt(params.fm) + ' Hz';
+    infoFc.textContent = fmt(params.fc) + ' Hz';
+    infoAm.textContent = fmt(params.Am);
+    infoNoise.textContent = fmt(params.noise);
+    infoPhase.textContent = fmt(params.phase_deg) + '°';
+  }
+
+  function updatePlayButton() {
+    btnPlay.textContent = playing ? '暂停' : '播放';
+  }
+
+  function setMode(mode) {
+    params.mode = mode;
+    btnUSB.classList.toggle('active', mode === 'USB');
+    btnLSB.classList.toggle('active', mode === 'LSB');
+    updateSSBTitle();
+    updateStatus();
+  }
+
+  function axisLimit(arr) {
+    let maxAbs = 0;
+    for (let i = 0; i < arr.length; i++) {
+      const v = Math.abs(arr[i]);
+      if (v > maxAbs) maxAbs = v;
+    }
+    if (maxAbs < 0.1) maxAbs = 0.1;
+    return Math.ceil(maxAbs * 1.1 * 10) / 10;
+  }
+
+  function applyAxis(chart, arr) {
+    const limit = axisLimit(arr);
+    chart.setOption({ yAxis: { min: -limit, max: limit } });
+  }
+
+  function updateAxes() {
+    applyAxis(chartM, dataSet.m);
+    applyAxis(chartMHat, dataSet.m_hat);
+    applyAxis(chartS, dataSet.s);
+    applyAxis(chartMixed, dataSet.mixed);
+    applyAxis(chartD, dataSet.demod.concat(dataSet.in_phase, dataSet.quadrature));
+  }
+
+  function wrappedSlice(arr, start, size) {
+    const total = arr.length;
+    if (!total) return [];
+    if (total <= size) return arr.slice(0, total);
+    const offset = start % total;
+    const end = offset + size;
+    if (end <= total) return arr.slice(offset, end);
+    return arr.slice(offset).concat(arr.slice(0, end - total));
+  }
+
+  function renderFrame() {
+    const total = dataSet.m.length;
+    if (!total) return;
+    const size = Math.min(WINDOW_SIZE, total);
+    chartM.setOption({ series: [{ data: wrappedSlice(dataSet.m, windowStart, size) }] });
+    chartMHat.setOption({ series: [{ data: wrappedSlice(dataSet.m_hat, windowStart, size) }] });
+    chartS.setOption({ series: [{ data: wrappedSlice(dataSet.s, windowStart, size) }] });
+    chartMixed.setOption({ series: [{ data: wrappedSlice(dataSet.mixed, windowStart, size) }] });
+    chartD.setOption({
+      series: [
+        { data: wrappedSlice(dataSet.demod, windowStart, size) },
+        { data: wrappedSlice(dataSet.in_phase, windowStart, size) },
+        { data: wrappedSlice(dataSet.quadrature, windowStart, size) }
+      ]
+    });
+  }
+
+  function toPairs(spec) {
+    const result = [];
+    const n = Math.min(dataSet.freq.length, spec.length);
+    for (let i = 0; i < n; i++) {
+      result.push([dataSet.freq[i], spec[i]]);
+    }
+    return result;
+  }
+
+  function renderSpectrum() {
+    const carrier = dataSet.carrier_freq || params.fc;
+    chartF.setOption({
+      legend: { data: ['基带', 'AM(含载波)', 'DSB', 'SSB'] },
+      series: [
+        { name: '基带', data: toPairs(dataSet.spec_m) },
+        {
+          name: 'AM(含载波)',
+          data: toPairs(dataSet.spec_am),
+          markLine: {
+            symbol: 'none',
+            silent: true,
+            lineStyle: { color: '#94a3b8', type: 'dashed', width: 1 },
+            label: { formatter: 'fc', color: '#64748b', fontSize: 10 },
+            data: [{ xAxis: carrier }]
+          }
+        },
+        { name: 'DSB', data: toPairs(dataSet.spec_dsb) },
+        { name: 'SSB', data: toPairs(dataSet.spec_ssb) }
+      ]
+    });
+  }
+
+  function exportBaseName() {
+    return 'SSB_' + params.mode +
+      '_fm' + params.fm +
+      '_fc' + params.fc +
+      '_Am' + params.Am +
+      '_noise' + params.noise +
+      '_phase' + params.phase_deg;
+  }
+
+  function downloadDataUrl(filename, url) {
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+  }
+
+  function exportWaveformsPng() {
+    const charts = [chartM, chartMHat, chartS, chartMixed, chartD];
+    const urls = charts.map(function (chart) {
+      return chart.getDataURL({ type: 'png', pixelRatio: 2, backgroundColor: '#ffffff' });
+    });
+    const images = urls.map(function (url) {
+      return new Promise(function (resolve, reject) {
+        const img = new Image();
+        img.onload = function () { resolve(img); };
+        img.onerror = reject;
+        img.src = url;
+      });
+    });
+    Promise.all(images).then(function (imgs) {
+      const padding = 16;
+      const gap = 10;
+      const width = Math.max.apply(null, imgs.map(function (img) { return img.width; }));
+      const height = imgs.reduce(function (sum, img) { return sum + img.height; }, 0) + gap * (imgs.length - 1) + padding * 2;
+      const canvas = document.createElement('canvas');
+      canvas.width = width + padding * 2;
+      canvas.height = height;
+      const ctx = canvas.getContext('2d');
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      let y = padding;
+      imgs.forEach(function (img) {
+        ctx.drawImage(img, padding, y);
+        y += img.height + gap;
+      });
+      downloadDataUrl(exportBaseName() + '_waveforms.png', canvas.toDataURL('image/png'));
+    }).catch(function (err) {
+      console.error(err);
+    });
+  }
+
+  function exportSpectrumPng() {
+    const url = chartF.getDataURL({ type: 'png', pixelRatio: 2, backgroundColor: '#ffffff' });
+    downloadDataUrl(exportBaseName() + '_spectrum.png', url);
+  }
+
+  function exportCurrentCsv() {
+    const columns = [
+      ['t', dataSet.t],
+      ['m', dataSet.m],
+      ['m_hat', dataSet.m_hat],
+      ['s_SSB', dataSet.s],
+      ['mixed', dataSet.mixed],
+      ['demod', dataSet.demod],
+      ['in_phase', dataSet.in_phase],
+      ['quadrature', dataSet.quadrature],
+      ['freq', dataSet.freq],
+      ['spec_m', dataSet.spec_m],
+      ['spec_dsb', dataSet.spec_dsb],
+      ['spec_ssb', dataSet.spec_ssb],
+      ['spec_am', dataSet.spec_am]
+    ];
+    let maxLen = 0;
+    columns.forEach(function (col) {
+      if (col[1].length > maxLen) maxLen = col[1].length;
+    });
+    const lines = [columns.map(function (col) { return col[0]; }).join(',')];
+    for (let i = 0; i < maxLen; i++) {
+      lines.push(columns.map(function (col) {
+        return col[1][i] !== undefined ? col[1][i] : '';
+      }).join(','));
+    }
+    const blob = new Blob([lines.join('\r\n')], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    downloadDataUrl(exportBaseName() + '_data.csv', url);
+    setTimeout(function () {
+      URL.revokeObjectURL(url);
+    }, 1000);
+  }
+
+  function tick() {
+    const total = dataSet.m.length;
+    if (!total || !playing) return;
+    if (total > WINDOW_SIZE) {
+      windowStart = (windowStart + STEP_POINTS) % total;
+    }
+    renderFrame();
+  }
+
+  function startScroll() {
+    if (scrollTimer) return;
+    scrollTimer = setInterval(tick, 40);
+  }
+
+  function stopScroll() {
+    if (scrollTimer) {
+      clearInterval(scrollTimer);
+      scrollTimer = null;
+    }
+  }
+
+  function setPlaying(value) {
+    playing = value;
+    updatePlayButton();
+    updateStatus();
+    if (playing) {
+      startScroll();
+    } else {
+      stopScroll();
+    }
+  }
+
+  async function requestData() {
+    const seq = ++requestSeq;
+    try {
+      const res = await fetch('/simulate', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          mode: params.mode,
+          fm: params.fm,
+          fc: params.fc,
+          Am: params.Am,
+          noise: params.noise,
+          phase_deg: params.phase_deg
+        })
+      });
+      const body = await res.json();
+      if (seq !== requestSeq) return;
+      if (!res.ok) {
+        throw new Error(body && body.error ? body.error : '请求失败');
+      }
+      dataSet = {
+        t: body.t || [],
+        m: body.m || [],
+        m_hat: body.m_hat || [],
+        s: body.s || [],
+        mixed: body.mixed || [],
+        demod: body.demod || [],
+        in_phase: body.in_phase || [],
+        quadrature: body.quadrature || [],
+        freq: body.freq || [],
+        spec_m: body.spec_m || [],
+        spec_dsb: body.spec_dsb || [],
+        spec_ssb: body.spec_ssb || [],
+        spec_am: body.spec_am || [],
+        carrier_freq: body.carrier_freq != null ? body.carrier_freq : params.fc
+      };
+      const meta = body.meta || {};
+      infoCarrierSuppression.textContent = meta.carrier_suppression_db != null ? Number(meta.carrier_suppression_db).toFixed(2) + ' dB' : '—';
+      infoSidebandSuppression.textContent = meta.sideband_suppression_db != null ? Number(meta.sideband_suppression_db).toFixed(2) + ' dB' : '—';
+      windowStart = 0;
+      updateAxes();
+      renderFrame();
+      renderSpectrum();
+    } catch (err) {
+      if (seq === requestSeq) {
+        console.error(err);
+      }
+    }
+  }
+
+  function scheduleRequest() {
+    clearTimeout(debounceTimer);
+    debounceTimer = setTimeout(requestData, DEBOUNCE_MS);
+  }
+
+  function requestNow() {
+    clearTimeout(debounceTimer);
+    requestData();
+  }
+
+  btnUSB.addEventListener('click', function () {
+    setMode('USB');
+    requestNow();
+  });
+
+  btnLSB.addEventListener('click', function () {
+    setMode('LSB');
+    requestNow();
+  });
+
+  fmEl.addEventListener('input', function () {
+    params.fm = parseFloat(fmEl.value);
+    syncLabels();
+    updateStatus();
+    scheduleRequest();
+  });
+
+  fcEl.addEventListener('input', function () {
+    params.fc = parseFloat(fcEl.value);
+    syncLabels();
+    updateStatus();
+    scheduleRequest();
+  });
+
+  amEl.addEventListener('input', function () {
+    params.Am = parseFloat(amEl.value);
+    syncLabels();
+    updateStatus();
+    scheduleRequest();
+  });
+
+  noiseEl.addEventListener('input', function () {
+    params.noise = parseFloat(noiseEl.value);
+    syncLabels();
+    updateStatus();
+    scheduleRequest();
+  });
+
+  phaseEl.addEventListener('input', function () {
+    params.phase_deg = parseFloat(phaseEl.value);
+    syncLabels();
+    updateStatus();
+    scheduleRequest();
+  });
+
+  btnRun.addEventListener('click', function () {
+    setPlaying(true);
+    requestNow();
+  });
+
+  btnReset.addEventListener('click', function () {
+    params = { mode: 'USB', fm: 1.5, fc: 25, Am: 1, noise: 0, phase_deg: 0 };
+    fmEl.value = params.fm;
+    fcEl.value = params.fc;
+    amEl.value = params.Am;
+    noiseEl.value = params.noise;
+    phaseEl.value = params.phase_deg;
+    updateSliders();
+    syncLabels();
+    setMode('USB');
+    requestNow();
+  });
+
+  btnPlay.addEventListener('click', function () {
+    setPlaying(!playing);
+  });
+
+  btnSrcPy.addEventListener('click', function () {
+    sourceView = 'py';
+    renderSource();
+  });
+
+  btnSrcHtml.addEventListener('click', function () {
+    sourceView = 'html';
+    renderSource();
+  });
+
+  btnToggleSource.addEventListener('click', function () {
+    sourceCollapsed = !sourceCollapsed;
+    updateSourceToggle();
+  });
+
+  btnCopySrc.addEventListener('click', function () {
+    copySourceText().then(function () {
+      btnCopySrc.textContent = '已复制';
+      setTimeout(function () {
+        btnCopySrc.textContent = '复制当前代码';
+      }, 1200);
+    });
+  });
+
+  btnExportWave.addEventListener('click', exportWaveformsPng);
+  btnExportSpec.addEventListener('click', exportSpectrumPng);
+  btnExportCsv.addEventListener('click', exportCurrentCsv);
+
+  window.addEventListener('resize', function () {
+    chartM.resize();
+    chartMHat.resize();
+    chartS.resize();
+    chartMixed.resize();
+    chartD.resize();
+    chartF.resize();
+  });
+
+  updateSliders();
+  syncLabels();
+  updateSSBTitle();
+  updateStatus();
+  updatePlayButton();
+  startScroll();
+  requestData();
+  loadSource();
+  updateSourceToggle();
+</script>
+</body>
+</html>
